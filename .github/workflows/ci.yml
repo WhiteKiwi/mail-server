@@ -19,16 +19,28 @@ jobs:
     runs-on: ${{ fromJSON(github.actor == github.repository_owner && (github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login == github.repository_owner)) && '["whitekiwi-ubuntu"]' || '["ubuntu-latest"]') }}
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
-          cache: true
+          cache: ${{ runner.environment == 'github-hosted' }}
+
+      - name: Configure shared Go caches for the ARC runner
+        if: runner.environment == 'self-hosted'
+        run: |
+          go_version="$(go env GOVERSION)"
+          echo "GOCACHE=/cache/shared/go/$RUNNER_OS-$RUNNER_ARCH/$go_version-arc1/build" >> "$GITHUB_ENV"
+          echo "GOMODCACHE=/cache/shared/go/$RUNNER_OS-$RUNNER_ARCH/$go_version-arc1/mod" >> "$GITHUB_ENV"
+
       - name: Check formatting
         run: test -z "$(gofmt -l .)"
+
       - name: Unit and hermetic delivery/authorization contracts
         run: go test -race=false -p=1 -parallel=1 -timeout=5m -json ./...
+
       - name: Static Go checks
         run: go vet ./...
+
       - name: Build the source executable
         run: go build -trimpath ./cmd/...
