@@ -27,14 +27,16 @@ jobs:
     runs-on: ${{ fromJSON(github.actor == github.repository_owner && '["self-hosted","Linux","X64","whitekiwi-linux-mail-server"]' || '["ubuntu-24.04"]') }}
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
           ref: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref }}
-      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+
+      - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
           cache: true
+
       - name: Validate release tag
         id: release
         env:
@@ -43,7 +45,9 @@ jobs:
           printf '%s\n' "$RELEASE_TAG" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+([.-][0-9A-Za-z.-]+)?$'
           test "$(git describe --exact-match --tags HEAD)" = "$RELEASE_TAG"
           printf 'sha=%s\n' "$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
       - run: make check
+
       - name: Build macOS arm64 artifact
         env:
           CGO_ENABLED: '0'
@@ -56,6 +60,7 @@ jobs:
           tar -C dist/package -czf "dist/mail-server_${RELEASE_TAG}_macOS_arm64.tar.gz" mail-server
           cd dist
           sha256sum "mail-server_${RELEASE_TAG}_macOS_arm64.tar.gz" >checksums.txt
+
       - name: Publish GitHub release
         if: github.event_name != 'workflow_dispatch' || !inputs.verify-only
         env:
