@@ -35,7 +35,14 @@ jobs:
       - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
-          cache: true
+          cache: ${{ runner.environment == 'github-hosted' }}
+
+      - name: Configure shared Go caches for the ARC runner
+        if: runner.environment == 'self-hosted'
+        run: |
+          go_version="$(go env GOVERSION)"
+          echo "GOCACHE=/cache/shared/go/$RUNNER_OS-$RUNNER_ARCH/$go_version-arc1/build" >> "$GITHUB_ENV"
+          echo "GOMODCACHE=/cache/shared/go/$RUNNER_OS-$RUNNER_ARCH/$go_version-arc1/mod" >> "$GITHUB_ENV"
 
       - name: Validate release tag
         id: release
